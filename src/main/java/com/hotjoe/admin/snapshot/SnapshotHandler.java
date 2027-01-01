@@ -3,7 +3,9 @@ package com.hotjoe.admin.snapshot;
 
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.LambdaLogger;
-import com.amazonaws.services.lambda.runtime.RequestStreamHandler;
+import com.amazonaws.services.lambda.runtime.RequestHandler;
+
+import com.hotjoe.admin.snapshot.model.SnapshotParameters;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.ec2.Ec2Client;
 import software.amazon.awssdk.services.ec2.model.CreateSnapshotRequest;
@@ -21,12 +23,7 @@ import software.amazon.awssdk.services.ec2.model.Tag;
 import software.amazon.awssdk.services.ec2.model.TagSpecification;
 import software.amazon.awssdk.services.ec2.model.Volume;
 import software.amazon.awssdk.services.ec2.model.VolumeAttachment;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
 
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.time.ZoneOffset;
@@ -61,9 +58,8 @@ import java.util.List;
  * </ol>
  */
 @SuppressWarnings("unused")
-public class SnapshotHandler implements RequestStreamHandler {
+public class SnapshotHandler implements RequestHandler<SnapshotParameters, String> {
     private static final int NUM_SNAPSHOTS_TO_KEEP_DEFAULT = 10;
-    private final ObjectMapper objectMapper = new ObjectMapper();
 
 
     /**
@@ -75,27 +71,15 @@ public class SnapshotHandler implements RequestStreamHandler {
      * @param context      the Lambda context that this method was called with.
      */
     @Override
-    public void handleRequest(final InputStream inputStream, final OutputStream outputStream, final Context context) {
+    public String handleRequest(SnapshotParameters parameters, final Context context) {
         LambdaLogger lambdaLogger = context.getLogger();
 
         int snapshotsToKeep = NUM_SNAPSHOTS_TO_KEEP_DEFAULT;
 
-        JsonNode jsonNode;
-        try {
-            jsonNode = objectMapper.readTree(inputStream);
-        }
-        catch( JacksonException jacksonException ) {
-            lambdaLogger.log("unable to read input stream: " + jacksonException.getMessage() );
-            return;
-        }
-
-        String description = jsonNode.get("description").asString();
-        String volumeId = jsonNode.get("volumeId").asString();
-        String name = jsonNode.get("name").asString();
-        JsonNode numSnapshotsToKeepNode = jsonNode.get("numSnapshotsToKeep");
-        if (numSnapshotsToKeepNode != null) {
-            snapshotsToKeep = Integer.parseInt(numSnapshotsToKeepNode.asString());
-        } else {
+        String description = parameters.description();
+        String volumeId = parameters.volumeId();
+        String name = parameters.name();
+        if( parameters.numSnapshotsToKeep() == null ) {
             String snapshotsToKeepString = System.getenv("NUM_SNAPSHOTS_TO_KEEP");
             if (snapshotsToKeepString != null)
                 snapshotsToKeep = Integer.parseInt(snapshotsToKeepString);
@@ -189,7 +173,7 @@ public class SnapshotHandler implements RequestStreamHandler {
             if (snapshotsToKeep >= snapshots.size()) {
                 lambdaLogger.log("we want to keep " + snapshotsToKeep + " snapshots but only have " +
                         snapshots.size() + " available.  we're done");
-                return;
+                return( "OK" );
             }
 
             int numSnapshotsToRemove = snapshots.size() - snapshotsToKeep;
@@ -215,5 +199,6 @@ public class SnapshotHandler implements RequestStreamHandler {
 
             lambdaLogger.log("overall exception:\n" + sw);
         }
+        return( "OK" );
     }
 }
