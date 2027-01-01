@@ -25,7 +25,8 @@ for example, your dev environment only keeping a few days of backups and your pr
 
 ### Setup ###
 
-On the build side this is a normal Java Maven project.  Java 17 is used to compile.  Build with:
+On the build side this is a normal Java Maven project.  Java 25 is used to compile, so the
+Lambda must be configured with the Java 25 runtime.  Build with:
 
 `mvn clean package`
 
@@ -33,9 +34,9 @@ to get a `jar` file that can be deployed to Lambda.  Note that this `pom.xml` ha
 warnings related to the new code in Maven 3.9 and above.  As of this writing Maven 4.x is still in Alpha, so this
 code has not been tested on that.
 
-### Profiles, or choosing your packaging tool ###
-The deployment package is `target/snapshotlambda-1.0.jar`.  This is the default when using the `shade` profile.
-That profile uses the AWS recommended [Apache Maven Shade Plugin](https://maven.apache.org/plugins/maven-shade-plugin/).
+### Packaging ###
+The deployment package is `target/snapshotlambda-1.0.jar`.  It is built by the `shade` profile, which is active
+by default.  That profile uses the AWS recommended [Apache Maven Shade Plugin](https://maven.apache.org/plugins/maven-shade-plugin/).
 When you run this you will get multiple warnings about file name collisions.  All of these are for files in `META-INF`
 like LICENSE and other files that are not likely to be an issue with a collision.
 
@@ -54,17 +55,8 @@ The warnings end with:
 I'll admit I'm not a fan of "trust me, it's likely ok" type of warnings.  I haven't spent the time to update
 `pom.xml` to exclude the duplicate files at this point.
 
-Another option for the build is using code from [Microlam](https://microlam.io/).  I have seen debates about the
-use of the Maven shade plugin and, while I'm not positive I agree with all the negatives, the warnings are a bit
-concerning.  So if you compile with:
-
-`mvn clean package -Pmicrolam`
-
-you'll get the file `target/snapshotlambda-1.0-aws-lambda.zip` that can be deployed to Lambda the same way as the
-`jar` version used in the default / shade profile.  The file is slightly smaller when using the Microlam packaging.
-
 ### Handler ###
-Regardless of how you build the output, the handler that will be needed in Lambda is
+The handler that will be needed in Lambda is
 `com.hotjoe.admin.snapshot.SnapshotHandler::handleRequest` when deploying.
 
 ### Environment Variables ###

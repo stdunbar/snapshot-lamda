@@ -4,8 +4,6 @@ package com.hotjoe.admin.snapshot;
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.LambdaLogger;
 import com.amazonaws.services.lambda.runtime.RequestStreamHandler;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.ec2.Ec2Client;
 import software.amazon.awssdk.services.ec2.model.CreateSnapshotRequest;
@@ -23,8 +21,10 @@ import software.amazon.awssdk.services.ec2.model.Tag;
 import software.amazon.awssdk.services.ec2.model.TagSpecification;
 import software.amazon.awssdk.services.ec2.model.Volume;
 import software.amazon.awssdk.services.ec2.model.VolumeAttachment;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
-import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.PrintWriter;
@@ -44,13 +44,13 @@ import java.util.List;
  *     "volumeId": "vol-0c4077e79d2c5034d",
  *     "description":"Jenkins Snapshot",
  *     "name": "jenkins-snapshot",
- *     "numSnapshotsToKeep", "10
+ *     "numSnapshotsToKeep", "10"
  * }
  * </pre>
  * <p>
  * Note that the numSnapshotsToKeep value is optional.  If it exists it will override the environment variable below.
  * This allows you to have multiple environments with, for example, your dev environment only keeping a few days of
- * backups and your production keeping more.
+ * backups and your production with a different expiration time but still using the same Lambda.
  * <br />
  * Two environment variables can optionally be set for the Lambda:
  * <ol>
@@ -60,6 +60,7 @@ import java.util.List;
  *     to 10.  Again, if a value is provided in the JSON input then it will take precedence.</li>
  * </ol>
  */
+@SuppressWarnings("unused")
 public class SnapshotHandler implements RequestStreamHandler {
     private static final int NUM_SNAPSHOTS_TO_KEEP_DEFAULT = 10;
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -83,17 +84,17 @@ public class SnapshotHandler implements RequestStreamHandler {
         try {
             jsonNode = objectMapper.readTree(inputStream);
         }
-        catch( IOException ioe ) {
-            lambdaLogger.log("unable to read input stream: " + ioe.getMessage() );
+        catch( JacksonException jacksonException ) {
+            lambdaLogger.log("unable to read input stream: " + jacksonException.getMessage() );
             return;
         }
 
-        String description = jsonNode.get("description").asText();
-        String volumeId = jsonNode.get("volumeId").asText();
-        String name = jsonNode.get("name").asText();
+        String description = jsonNode.get("description").asString();
+        String volumeId = jsonNode.get("volumeId").asString();
+        String name = jsonNode.get("name").asString();
         JsonNode numSnapshotsToKeepNode = jsonNode.get("numSnapshotsToKeep");
         if (numSnapshotsToKeepNode != null) {
-            snapshotsToKeep = Integer.parseInt(numSnapshotsToKeepNode.asText());
+            snapshotsToKeep = Integer.parseInt(numSnapshotsToKeepNode.asString());
         } else {
             String snapshotsToKeepString = System.getenv("NUM_SNAPSHOTS_TO_KEEP");
             if (snapshotsToKeepString != null)
